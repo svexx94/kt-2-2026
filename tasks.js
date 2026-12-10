@@ -27,16 +27,19 @@
 // if/switch не писать — только словарь.
 
 const builders = {
-  email: (data) => `Письмо для ${data.to}: ${data.text}`,   // ← пример с data.to и data.text
-  sms: (data) => ``,     // ← напишите любой текст SMS: data.to и data.text
+  email: (data) => `Письмо для ${data.to}: ${data.text}`,
+  sms: (data) => `SMS для ${data.to}: ${data.text}`,
 };
 
 function registerBuilder(type, fn) {
-  // ваш код здесь
+  builders[type] = fn;
 }
 
 function buildMessage(type, data) {
-  // ваш код здесь
+  if (!Object.hasOwn(builders, type)) {
+    throw new Error(`Unknown message type: ${type}`);
+  }
+  return builders[type](data);
 }
 
 
@@ -60,19 +63,21 @@ function buildMessage(type, data) {
 
 function totalAmount(payments) {
   let sum = 0;
-  // ваш код здесь
+  for (const payment of payments) {
+    sum += payment.amount();
+  }
+  return sum;
 }
 
 class NotificationService {
   constructor(transport) {
-    // ваш код здесь
+    this.transport = transport;
   }
 
   notify(text) {
-    // ваш код здесь
+    return this.transport.send(text);
   }
 }
-
 
 // ===================== ЗАДАНИЕ 3 =====================
 // ЧАСТЬ 1. ЧАТ СО СТИКЕРАМИ. Chat умеет send(): он вызывает
@@ -118,13 +123,13 @@ class Chat {
 
 class CatChat extends Chat {
   createSticker() {
-    // ваш код здесь
+    return new CatSticker();
   }
 }
 
 class DogChat extends Chat {
   createSticker() {
-    // ваш код здесь
+    return new DogSticker();
   }
 }
 
@@ -133,42 +138,55 @@ class Logger {
   #logs = [];
 
   static getInstance() {
-    // ваш код здесь: создать new Logger() только в первый раз, дальше возвращать тот же
+    if (!Logger.#instance) {
+      Logger.#instance = new Logger();
+    }
+    return Logger.#instance;
   }
 
   log(message) {
-    // ваш код здесь
+    this.#logs.push(message);
   }
 
   getLogs() {
-    // ваш код здесь: вернуть копию массива #logs (не сам массив)
+    return [...this.#logs];
   }
 }
 
 class AppError extends Error {
   constructor(message) {
-    // ваш код здесь: super(message) и this.name = 'AppError'
+    super(message);
+    this.name = 'AppError';
   }
 }
 
 class ValidationError extends AppError {
   constructor(field, message) {
-    // ваш код здесь: как в AppError, плюс this.field = field
+    super(message);
+    this.name = 'ValidationError';
+    this.field = field;
   }
 }
 
 function parseScore(value) {
-  // ваш код здесь
+  if (typeof value !== 'number' || Number.isNaN(value) || value < 0 || value > 100) {
+    throw new ValidationError('score', `Invalid score: ${value}`);
+  }
+  return value;
 }
 
 function runSafely(fn) {
-  // ваш код здесь
+  try {
+    return { ok: true, value: fn() };
+  } catch (e) {
+    if (e instanceof ValidationError) {
+      return { ok: false, field: e.field, message: e.message };
+    }
+    throw e;
+  }
 }
 
-
-// ======================================================================
-// ===== Служебный блок: нормализация, проверки и итог. НЕ МЕНЯТЬ. =====
-// ======================================================================
+// Служебный блок: нормализация, проверки и итог. НЕ МЕНЯТЬ
 
 const norm = (s) => String(s).toLowerCase().replace(/[.,!?;:«»"'()]/g, ' ').replace(/\s+/g, ' ').trim();
 const has = (text, part) => norm(text).includes(norm(part));
